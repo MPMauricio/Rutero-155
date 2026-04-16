@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Localizador de Clientes SIM 155</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+:root {
+    --primary-color: #4f46e5;
+    --primary-hover: #4338ca;
+    --accent-color: #06b6d4;
+    --bg-dark: #0f172a;
+    --glass-bg: rgba(30, 41, 59, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --danger: #ef4444;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Outfit', sans-serif;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* Dynamic Background */
+.app-background {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    background: radial-gradient(circle at 10% 20%, rgba(79, 70, 229, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, rgba(6, 182, 212, 0.15) 0%, transparent 40%);
+}
+
+.app-container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.app-header {
+    text-align: center;
+    margin-bottom: 30px;
+    padding-top: 20px;
+}
+
+.app-header h1 {
+    font-size: 2.2rem;
+    font-weight: 600;
+    background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+}
+
+.app-header p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+
+/* Glass Panel Utility */
+.glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Search Section */
+.search-section {
+    position: sticky;
+    top: 20px;
+    z-index: 100;
+}
+
+.input-group {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 12px 16px;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.input-group:focus-within {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+}
+
+.search-icon {
+    font-size: 1.2rem;
+    margin-right: 12px;
+    opacity: 0.7;
+}
+
+input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-size: 1.1rem;
+    outline: none;
+}
+
+input::placeholder {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+#clearBtn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 50%;
+    transition: all 0.2s;
+}
+
+#clearBtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-main);
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Results List */
+.results-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.client-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+}
+
+.client-card:hover {
+    transform: translateY(-2px);
+    background: rgba(30, 41, 59, 0.9);
+}
+
+.card-info h3 {
+    font-size: 1.1rem;
+    color: var(--text-main);
+    margin-bottom: 4px;
+}
+
+.card-info p {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+.card-info .meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 0.85rem;
+}
+
+.card-info .tag {
+    background: rgba(79, 70, 229, 0.2);
+    color: #a5b4fc;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.card-arrow {
+    font-size: 1.5rem;
+    color: var(--text-muted);
+    opacity: 0.5;
+}
+
+/* Map Section */
+.map-section {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 80vh;
+    border-radius: 20px 20px 0 0;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(110%);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 1000;
+}
+
+.map-section.active {
+    transform: translateY(0);
+}
+
+.map-header {
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.95);
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.map-header h2 {
+    font-size: 1.2rem;
+}
+
+.close-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: var(--text-main);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+#map {
+    flex: 1;
+    width: 100%;
+    background: #242f3e;
+    /* Loading placeholder color */
+}
+
+.map-actions {
+    padding: 20px;
+    display: flex;
+    gap: 12px;
+    background: rgba(15, 23, 42, 0.95);
+    border-top: 1px solid var(--glass-border);
+}
+
+.action-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.action-btn:active {
+    transform: scale(0.98);
+}
+
+.action-btn.waze {
+    background: #33ccff;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.action-btn.google {
+    background: #fff;
+    color: #3c4043;
+}
+
+/* Nearby Button */
+.nearby-btn {
+    margin-top: 1rem;
+    width: 100%;
+    background: linear-gradient(135deg, #00C853, #64DD17);
+    color: white;
+    padding: 1rem;
+    border: none;
+    border-radius: 12px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0, 200, 83, 0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.nearby-btn:active {
+    transform: scale(0.98);
+}
+
+/* Result Card Updates */
+.client-card {
+    background: white;
+    padding: 1.2rem;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    border-left: 5px solid #4a90e2;
+    display: block;
+    /* Override flex */
+}
+
+/* Reset default card styles from previous version if conflicts */
+.client-card:hover {
+    transform: translateY(-2px);
+    background: white;
+}
+
+.client-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.client-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+}
+
+.client-distance {
+    background: #e3f2fd;
+    color: #1976d2;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.client-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.95rem;
+    color: #555;
+    margin-bottom: 1rem;
+}
+
+.detail-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.label {
+    font-weight: 500;
+    color: #777;
+    min-width: 80px;
+}
+
+.badges {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.badge.route {
+    background: #fff3e0;
+    color: #ef6c00;
+}
+
+.badge.category {
+    background: #f3e5f5;
+    color: #8e24aa;
+}
+
+.card-actions {
+    display: flex;
+    gap: 0.8rem;
+    margin-top: 1rem;
+}
+
+.action-btn.call-btn {
+    background: #e0e7ff;
+    color: #4f46e5;
+}
+
+.action-btn.map-btn {
+    background: #ecfdf5;
+    color: #059669;
+}
+</style>
+</head>
+
+<body>
+    <div class="app-background"></div>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>Localizador SIM 155</h1>
+            <p>Encuentra tus Puntos de Venta (PDV) cercanos de forma satelital</p>
+        </header>
+
+        <div class="glass-panel search-section">
+            
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display:block; margin-bottom: 8px; font-weight: 500; color: var(--text-main);">2. Base de
+                    datos manual</label>
+                <div class="input-group">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar por nombre, código o teléfono...">
+                    <button id="clearBtn" class="hidden"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+
+            <button id="nearbyBtn" class="nearby-btn">
+                <i class="fas fa-location-arrow"></i> Buscar puntos a mi redonda
+            </button>
+            <div id="statusMsg"
+                style="margin-top: 12px; font-weight: 500; font-size: 0.95rem; color: var(--accent-color); text-align: center;">
+                ✅ Carga exitosa: 155 PDV listos para buscar.</div>
+        </div>
+
+        <div class="results-section" id="resultsContainer">
+            <!-- Client Cards will be injected via JS -->
+        </div>
+    </div>
+
+    <!-- Map Section Floating Panel -->
+    <div class="map-section" id="mapSection">
+        <div class="map-header">
+            <h2 id="mapTitle">Ubicación del PDV</h2>
+            <button class="close-btn" id="closeMapBtn">Cerrar mapa <i class="fas fa-chevron-down"
+                    style="margin-left: 5px;"></i></button>
+        </div>
+        <div id="map"></div>
+        <div class="map-actions" id="mapActionsContainer">
+            <!-- Waze and Google Maps action buttons injected dynamically -->
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    
+    <script>
+// ====== ESTADO GLOBAL ======
+let pdvData = [{"codigo": "543", "nombre": "TIENDA YESENIA 01", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "74518295", "ruta": "OCSA.01", "latitud": 13.9701733217421, "longitud": -89.583088726583, "promedio_formato": "184.3952833333333", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "683", "nombre": "TIENDA KAREN", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71638299", "ruta": "OCSA.01", "latitud": 13.9814543438477, "longitud": -89.5772117691478, "promedio_formato": "145.84542966666666", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "5752", "nombre": "Tienda enmanuel  01", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77176989", "ruta": "OCSA.01", "latitud": 13.9986902008519, "longitud": -89.6045675130035, "promedio_formato": "36.87905666666667", "visita": "Jueves"}, {"codigo": "52524", "nombre": "variedades Nazaret", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71566392", "ruta": "OCSA.01", "latitud": 13.9851009, "longitud": -89.5899638, "promedio_formato": "54.57315733333334", "visita": "Lunes,Viernes"}, {"codigo": "750", "nombre": "TIENDA LUPITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77176017", "ruta": "OCSA.01", "latitud": 13.9618436, "longitud": -89.5712388, "promedio_formato": "61.95737566666668", "visita": "Martes,Jueves,Sábado"}, {"codigo": "74283", "nombre": "Tienda Los Cheles", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78260705", "ruta": "OCSA.01", "latitud": 13.9744873, "longitud": -89.5825022, "promedio_formato": "70.80722833333333", "visita": "Lunes,Viernes"}, {"codigo": "81652", "nombre": "tienda valeri 2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61848366", "ruta": "OCSA.01", "latitud": 13.9824451596538, "longitud": -89.5678599315509, "promedio_formato": "92.923452", "visita": "Jueves"}, {"codigo": "56067", "nombre": "panades", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61683883", "ruta": "OCSA.01", "latitud": 13.9791255524345, "longitud": -89.5886801322329, "promedio_formato": "88.518143", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "3040", "nombre": "TIENDA FATIMA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61228105", "ruta": "OCSA.01", "latitud": 13.9818711545602, "longitud": -89.5609210696211, "promedio_formato": "42.77241966666667", "visita": "Martes,Sábado"}, {"codigo": "1744", "nombre": "TIENDA DIVINA PROVIDENCIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77100427", "ruta": "OCSA.02", "latitud": 13.9597186806465, "longitud": -89.5344725152019, "promedio_formato": "434.79542599999996", "visita": "Martes,Viernes"}, {"codigo": "6470", "nombre": "Recargas Karina", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61275033", "ruta": "OCSA.02", "latitud": 13.9537892675798, "longitud": -89.5359932602427, "promedio_formato": "391.9648966666667", "visita": "Martes,Viernes"}, {"codigo": "68072", "nombre": "tienda  anita", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71720423", "ruta": "OCSA.02", "latitud": 13.9441043537962, "longitud": -89.5293649392092, "promedio_formato": "163.71106133333333", "visita": "Martes"}, {"codigo": "79323", "nombre": "MAMÁ BERTA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71430503", "ruta": "OCSA.02", "latitud": 13.961559321414, "longitud": -89.5425095757421, "promedio_formato": "160.79793466666666", "visita": "Miércoles"}, {"codigo": "768", "nombre": "TIENDA NORITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71862651", "ruta": "OCSA.02", "latitud": 13.9731417571627, "longitud": -89.5416062276074, "promedio_formato": "117.99056", "visita": "Viernes"}, {"codigo": "28", "nombre": "LINARES HERMANOS SA DE CV", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71123924", "ruta": "OCSA.02", "latitud": 13.9121953449058, "longitud": -89.4938629175426, "promedio_formato": "169.615634", "visita": "Lunes"}, {"codigo": "704", "nombre": "TDA. MAYRA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77177741", "ruta": "OCSA.02", "latitud": 13.9601885, "longitud": -89.5404959, "promedio_formato": "144.54012066666667", "visita": "Martes,Viernes"}, {"codigo": "767", "nombre": "TIENDA VILLAMAR", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71862646", "ruta": "OCSA.02", "latitud": 13.9788803440189, "longitud": -89.5437978549238, "promedio_formato": "138.632744", "visita": "Miércoles,Sábado"}, {"codigo": "684", "nombre": "Tienda Isai 02", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71910964", "ruta": "OCSA.02", "latitud": 13.9366675767482, "longitud": -89.5243295429056, "promedio_formato": "138.64395433333334", "visita": "Lunes,Viernes"}, {"codigo": "76431", "nombre": "6175-TDA. PAOLA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61523470", "ruta": "OCSA.02", "latitud": 13.992409879169, "longitud": -89.52968094498, "promedio_formato": "150.4362833333333", "visita": "Sábado"}, {"codigo": "713", "nombre": "TIENDA VILMA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71995051", "ruta": "OCSA.02", "latitud": 13.9707657, "longitud": -89.5393355, "promedio_formato": "147.19764066666667", "visita": "Miércoles,Sábado"}, {"codigo": "75730", "nombre": "TDA. ANDERSON", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "76922713", "ruta": "OCSA.02", "latitud": 13.9862613229986, "longitud": -89.53693780436, "promedio_formato": "139.52949866666668", "visita": "Sábado"}, {"codigo": "1890", "nombre": "TDA.EL MILAGRO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77125056", "ruta": "OCSA.02", "latitud": 13.9545130507693, "longitud": -89.5311030308127, "promedio_formato": "147.4882003333333", "visita": "Viernes"}, {"codigo": "4025", "nombre": "TDA.EL RINCON DE DIOS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61065653", "ruta": "OCSA.02", "latitud": 13.9720124876804, "longitud": -89.5392610647273, "promedio_formato": "70.79882133333334", "visita": "Miércoles"}, {"codigo": "77336", "nombre": "Tienda Griselda", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78371938", "ruta": "OCSA.02", "latitud": 13.9674869742624, "longitud": -89.5467572219982, "promedio_formato": "93.59587133333333", "visita": "Miércoles"}, {"codigo": "80269", "nombre": "molino el rápido", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78211230", "ruta": "OCSA.02", "latitud": 13.909224847202, "longitud": -89.4903801216684, "promedio_formato": "43.444838", "visita": "Lunes"}, {"codigo": "57646", "nombre": "TIENDA VILMA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61001313", "ruta": "OCSA.02", "latitud": 13.9832894997922, "longitud": -89.5406167982078, "promedio_formato": "35.39941066666667", "visita": "Miércoles"}, {"codigo": "58110", "nombre": "RINCON DE DIOS 2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61030286", "ruta": "OCSA.02", "latitud": 13.9692975751544, "longitud": -89.5408634603723, "promedio_formato": "33.63112133333333", "visita": "Miércoles"}, {"codigo": "1441", "nombre": "TIENDA BLANQUITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "79915834", "ruta": "OCSA.02", "latitud": 13.9859970489603, "longitud": -89.534674977212, "promedio_formato": "53.09911466666667", "visita": "Sábado"}, {"codigo": "56131", "nombre": "TIENDA DELMY", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71255763", "ruta": "OCSA.02", "latitud": 14.0022280615771, "longitud": -89.5115715413961, "promedio_formato": "122.41829133333333", "visita": "Sábado"}, {"codigo": "80215", "nombre": "papelería y piñateria monterrosa", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71560601", "ruta": "OCSA.02", "latitud": 13.9846026391324, "longitud": -89.5335945911895, "promedio_formato": "85.55044400000001", "visita": "Miércoles,Sábado"}, {"codigo": "3351", "nombre": "EL MOLINO CONACASTES", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78361588", "ruta": "OCSA.02", "latitud": 13.936667588924, "longitud": -89.5129687950979, "promedio_formato": "99.22802366666666", "visita": "Jueves"}, {"codigo": "3990", "nombre": "TIENDA PAULA dos", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61064404", "ruta": "OCSA.02", "latitud": 13.8808146168998, "longitud": -89.4788909080367, "promedio_formato": "45.72330466666667", "visita": "Lunes"}, {"codigo": "79116", "nombre": "TDA. CHELLITO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71046755", "ruta": "OCSA.02", "latitud": 13.9867096050852, "longitud": -89.5384142889149, "promedio_formato": "72.28126966666667", "visita": "Miércoles,Sábado"}, {"codigo": "5387", "nombre": "MAGDALENA GARCIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78211722", "ruta": "OCSA.02", "latitud": 13.9220690674213, "longitud": -89.5036339289046, "promedio_formato": "87.61563466666666", "visita": "Lunes"}, {"codigo": "5629", "nombre": "TIENDA MARICELA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71176762", "ruta": "OCSA.02", "latitud": 13.9732799262931, "longitud": -89.5521015399624, "promedio_formato": "66.37109166666666", "visita": "Miércoles"}, {"codigo": "58949", "nombre": "TIENDA LA BENDICION", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61000143", "ruta": "OCSA.02", "latitud": 13.9848068903605, "longitud": -89.5312279531355, "promedio_formato": "70.79041433333333", "visita": "Miércoles"}, {"codigo": "55106", "nombre": "TIENDA CORONA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61258514", "ruta": "OCSA.02", "latitud": 13.9574305193843, "longitud": -89.538663745174, "promedio_formato": "88.55840833333333", "visita": "Martes,Sábado"}, {"codigo": "55095", "nombre": "TIENDA JEHOVA JIREH", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77186617", "ruta": "OCSA.02", "latitud": 13.9683488670807, "longitud": -89.5373008374292, "promedio_formato": "73.75811333333334", "visita": "Miércoles,Sábado"}, {"codigo": "66278", "nombre": "BOUTIQUE CAROLINNE", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71495086", "ruta": "OCSA.02", "latitud": 13.9759591159605, "longitud": -89.5431084975129, "promedio_formato": "113.44940966666665", "visita": "Sábado"}, {"codigo": "4185", "nombre": "tienda michell 07", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71566087", "ruta": "OCSA.02", "latitud": 13.9668994609559, "longitud": -89.5494312103583, "promedio_formato": "63.42020766666667", "visita": "Miércoles"}, {"codigo": "78291", "nombre": "LA PEQUEÑITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71416162", "ruta": "OCSA.02", "latitud": 13.9253694235758, "longitud": -89.5032915249946, "promedio_formato": "52.51061933333333", "visita": "Lunes,Jueves"}, {"codigo": "58090", "nombre": "tienda FIORELLA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61163240", "ruta": "OCSA.02", "latitud": 13.9742764230801, "longitud": -89.5244663633836, "promedio_formato": "75.21814133333332", "visita": "Viernes"}, {"codigo": "50526", "nombre": "TIENDA ALICIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71138030", "ruta": "OCSA.02", "latitud": 13.9254239412296, "longitud": -89.4991170826739, "promedio_formato": "109.135103", "visita": "Lunes,Jueves"}, {"codigo": "80440", "nombre": "TIENDA CRISTALES", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77048556", "ruta": "OCSA.02", "latitud": 13.9703078872424, "longitud": -89.54174994785009, "promedio_formato": "57.52124", "visita": "Miércoles,Sábado"}, {"codigo": "795", "nombre": "CIBER", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71124096", "ruta": "OCSA.02", "latitud": 13.9850306532086, "longitud": -89.5468847273582, "promedio_formato": "91.34159433333333", "visita": "Martes,Sábado"}, {"codigo": "4375", "nombre": "TIENDA LA FE", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71390779", "ruta": "OCSA.02", "latitud": 13.9833412964241, "longitud": -89.5410118815373, "promedio_formato": "69.32478", "visita": "Sábado"}, {"codigo": "69078", "nombre": "TIENDA INGRID", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61622916", "ruta": "OCSA.02", "latitud": 13.9793323176825, "longitud": -89.551485270651, "promedio_formato": "86.96076866666668", "visita": "Miércoles"}, {"codigo": "61091", "nombre": "LACTEOS RIVAS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71221297", "ruta": "OCSA.02", "latitud": 13.9790065868048, "longitud": -89.5507411259679, "promedio_formato": "69.33038466666667", "visita": "Miércoles,Sábado"}, {"codigo": "452", "nombre": "RECARGAS JOSE MARIO 02", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77092804", "ruta": "OCSA.02", "latitud": 13.9046802, "longitud": -89.4922407, "promedio_formato": "57.529647000000004", "visita": "lunes y jueves"}, {"codigo": "63672", "nombre": "TIENDA Y  Elefante", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61945234", "ruta": "OCSA.02", "latitud": 13.9573871321326, "longitud": -89.5279358541548, "promedio_formato": "45.604278", "visita": "Martes"}, {"codigo": "665", "nombre": "CIBER ALEX", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71252856", "ruta": "OCSA.03", "latitud": 14.0036599, "longitud": -89.5577477, "promedio_formato": "296.49808533333334", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "5090", "nombre": "serrano contreras juan carlos", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61874032", "ruta": "OCSA.03", "latitud": 13.9952173835634, "longitud": -89.5574348803566, "promedio_formato": "324.47404", "visita": "Viernes"}, {"codigo": "4274", "nombre": "TIENDA ALFREDITO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61085810", "ruta": "OCSA.03", "latitud": 13.9890452235703, "longitud": -89.5659881617103, "promedio_formato": "305.2750796666666", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "3949", "nombre": "venta de accesorios d cell", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61019829", "ruta": "OCSA.03", "latitud": 13.9924140701747, "longitud": -89.5572437149494, "promedio_formato": "216.82979699999996", "visita": "Lunes,Miércoles,Viernes,Sábado"}, {"codigo": "4655", "nombre": "Portillo Rivas Wilber stanely", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61745941", "ruta": "OCSA.03", "latitud": 13.994673612964, "longitud": -89.5582280611284, "promedio_formato": "235.98112", "visita": "Jueves"}, {"codigo": "2128", "nombre": "el molino", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77133318", "ruta": "OCSA.03", "latitud": 13.99643024599, "longitud": -89.5680836862582, "promedio_formato": "245.947937", "visita": "Lunes,Jueves,Viernes"}, {"codigo": "64050", "nombre": "abarroteria el papagayo", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77137599", "ruta": "OCSA.03", "latitud": 13.996882, "longitud": -89.5522003, "promedio_formato": "201.66017999999997", "visita": "Miércoles,Viernes"}, {"codigo": "2955", "nombre": "PARQUEO GIAMMATTEI", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61186931", "ruta": "OCSA.03", "latitud": 13.9923609884572, "longitud": -89.5601230644461, "promedio_formato": "185.83289433333326", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "70992", "nombre": "MOVA CELL SHOP", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61849753", "ruta": "OCSA.03", "latitud": 13.9946726, "longitud": -89.5580176, "promedio_formato": "132.74779", "visita": "Viernes"}, {"codigo": "3324", "nombre": "Tienda Griselda", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77147199", "ruta": "OCSA.03", "latitud": 14.0025748542112, "longitud": -89.5381048549513, "promedio_formato": "147.49100266666667", "visita": "Viernes"}, {"codigo": "75374", "nombre": "TIENDA JUDITH", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61236150", "ruta": "OCSA.03", "latitud": 13.9979981, "longitud": -89.5565298, "promedio_formato": "117.97935333333332", "visita": "Martes,Viernes"}, {"codigo": "80166", "nombre": "TIENDA YANIRA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "74582206", "ruta": "OCSA.03", "latitud": 14.0110640254097, "longitud": -89.556311791521, "promedio_formato": "97.34837899999998", "visita": "Jueves"}, {"codigo": "514", "nombre": "TIENDA EL CHIPOTLE", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78247426", "ruta": "OCSA.03", "latitud": 13.9982829, "longitud": -89.5597445, "promedio_formato": "98.80840899999998", "visita": "Sábado"}, {"codigo": "1222", "nombre": "tienda dany", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "79940630", "ruta": "OCSA.03", "latitud": 13.9920983712044, "longitud": -89.5461541136015, "promedio_formato": "73.772125", "visita": "Miércoles,Sábado"}, {"codigo": "4982", "nombre": "oxo", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61014356", "ruta": "OCSA.03", "latitud": 14.0052299126034, "longitud": -89.551966736841, "promedio_formato": "70.79882133333334", "visita": "Jueves"}, {"codigo": "612", "nombre": "ALMACEN NUEVO MUNDO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71669294", "ruta": "OCSA.03", "latitud": 13.993318294058, "longitud": -89.5621112818582, "promedio_formato": "56.041592666666666", "visita": "Miércoles"}, {"codigo": "563", "nombre": "RECARGAS FELIX", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71303753", "ruta": "OCSA.03", "latitud": 13.9899829463823, "longitud": -89.5540729443879, "promedio_formato": "58.99528", "visita": "Martes"}, {"codigo": "50554", "nombre": "Tda. Lucy 03", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61571863", "ruta": "OCSA.03", "latitud": 13.9915194733363, "longitud": -89.5610207106556, "promedio_formato": "87.03289233333334", "visita": "Viernes"}, {"codigo": "567", "nombre": "CARNICERIA GLADIS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71768243", "ruta": "OCSA.03", "latitud": 13.9908304390343, "longitud": -89.5630771602409, "promedio_formato": "67.84513366666667", "visita": "Viernes"}, {"codigo": "80532", "nombre": "TIENDA MARY", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61129152", "ruta": "OCSA.03", "latitud": 13.9888050191576, "longitud": -89.547583578532, "promedio_formato": "95.865929", "visita": "Martes"}, {"codigo": "1192", "nombre": "Tienda Saul", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71421304", "ruta": "OCSA.04", "latitud": 13.8961584, "longitud": -89.5046572, "promedio_formato": "451.3172553333333", "visita": "Martes,Sábado"}, {"codigo": "57189", "nombre": "TIENDA DIANA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71262122", "ruta": "OCSA.04", "latitud": 13.9360055993045, "longitud": -89.529883658895, "promedio_formato": "433.55383466666666", "visita": "Lunes,Viernes"}, {"codigo": "82298", "nombre": "Tienda La Flaca", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71381906", "ruta": "OCSA.04", "latitud": 13.896071608574, "longitud": -89.5047852020337, "promedio_formato": "188.80899999999997", "visita": "Martes,Sábado"}, {"codigo": "50292", "nombre": "Rauda cel2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71390362", "ruta": "OCSA.04", "latitud": 13.8984727247781, "longitud": -89.5067068529072, "promedio_formato": "151.90471966666667", "visita": "Martes,Sábado"}, {"codigo": "446", "nombre": "VENTA DE TORTILLAS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "74581284", "ruta": "OCSA.04", "latitud": 13.9059164950562, "longitud": -89.4998817108698, "promedio_formato": "159.288941", "visita": "Martes,Jueves,Sábado"}, {"codigo": "66474", "nombre": "Ever Castillo", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "79924156", "ruta": "OCSA.04", "latitud": 13.9048006649639, "longitud": -89.4938635991335, "promedio_formato": "92.915046", "visita": "Martes,Sábado"}, {"codigo": "448", "nombre": "TIENDA EDITH", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71082269", "ruta": "OCSA.04", "latitud": 13.901586959821, "longitud": -89.5001078363909, "promedio_formato": "56.06401266666668", "visita": "Martes,Sábado"}, {"codigo": "82318", "nombre": "Lácteos Aleman", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77847715", "ruta": "OCSA.04", "latitud": 13.8998952713738, "longitud": -89.5046116741323, "promedio_formato": "41.29837800000001", "visita": "Martes"}, {"codigo": "59340", "nombre": "Ana silvia Cerritos", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71118287", "ruta": "OCSA.04", "latitud": 13.9055569121543, "longitud": -89.496829326525, "promedio_formato": "111.73893833333334", "visita": "Jueves"}, {"codigo": "30293", "nombre": "el gangazo", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77904136", "ruta": "OCSA.05", "latitud": 14.3307959, "longitud": -89.4423652, "promedio_formato": "159.475519", "visita": "Lunes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "4175", "nombre": "TIENDA KATERINNE", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77102023", "ruta": "OCSA.05", "latitud": 14.0238423739922, "longitud": -89.5482106290158, "promedio_formato": "117.984955", "visita": "Lunes,Viernes"}, {"codigo": "59220", "nombre": "La Casa Del Telefono", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71639962", "ruta": "OCSA.05", "latitud": 14.3267874, "longitud": -89.4433789, "promedio_formato": "64.65899666666667", "visita": "Viernes"}, {"codigo": "3387", "nombre": "TIENDA JUANITAS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61601350", "ruta": "OCSA.05", "latitud": 14.0496253411031, "longitud": -89.5197217934454, "promedio_formato": "38.112242", "visita": "Miércoles,Sábado"}, {"codigo": "80788", "nombre": "Ciber Hernández", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71543898", "ruta": "OCSA.05", "latitud": 14.0962434940433, "longitud": -89.4281096619281, "promedio_formato": "29.497640333333333", "visita": "Martes"}, {"codigo": "72823", "nombre": "TIENDA KARLITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71460875", "ruta": "OCSA.07", "latitud": 14.1159833685859, "longitud": -89.6518982325228, "promedio_formato": "250.72993999999997", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "571", "nombre": "Tienda Gladys", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78499495", "ruta": "OCSA.07", "latitud": 14.1282604, "longitud": -89.6552392, "promedio_formato": "238.64144533333334", "visita": "Miércoles"}, {"codigo": "4105", "nombre": "YANETH DE LOS ANGELES ESCOBAR", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71857252", "ruta": "OCSA.07", "latitud": 14.0946082, "longitud": -89.6494596, "promedio_formato": "287.60899666666666", "visita": "Lunes,Viernes"}, {"codigo": "82408", "nombre": "tienda Karla María", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71628789", "ruta": "OCSA.07", "latitud": 14.01562480705, "longitud": -89.6080149190228, "promedio_formato": "210.91961999999998", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "719", "nombre": "TIENDA PORTILLO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "74581991", "ruta": "OCSA.07", "latitud": 14.1094966, "longitud": -89.6485488, "promedio_formato": "184.38967766666664", "visita": "Martes,Viernes"}, {"codigo": "383", "nombre": "CIBER JULIO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71541769", "ruta": "OCSA.07", "latitud": 14.1119236, "longitud": -89.6501516, "promedio_formato": "213.8705053333333", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "71288", "nombre": "Tienda Sosa", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "74585893", "ruta": "OCSA.07", "latitud": 14.0667301, "longitud": -89.6396286, "promedio_formato": "218.27861399999998", "visita": "Miércoles"}, {"codigo": "1191", "nombre": "TIENDA Y PANADERIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71459990", "ruta": "OCSA.07", "latitud": 14.1128014863026, "longitud": -89.6482058053909, "promedio_formato": "192.56106133333333", "visita": "Miércoles"}, {"codigo": "69557", "nombre": "agencia el manguito", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78372582", "ruta": "OCSA.07", "latitud": 14.070604554664, "longitud": -89.6427173980066, "promedio_formato": "184.38407266666664", "visita": "Miércoles,Sábado"}, {"codigo": "6219", "nombre": "TIENDA TAMARINDO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78210373", "ruta": "OCSA.07", "latitud": 14.0681072, "longitud": -89.6403157, "promedio_formato": "132.73377633333334", "visita": "Miércoles"}, {"codigo": "5400", "nombre": "tienda estrada", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61023444", "ruta": "OCSA.07", "latitud": 14.0946846, "longitud": -89.649139, "promedio_formato": "160.757374", "visita": "Miércoles"}, {"codigo": "3385", "nombre": "melivar 2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78247750", "ruta": "OCSA.07", "latitud": 14.0962319487235, "longitud": -89.6496402782073, "promedio_formato": "123.88672633333333", "visita": "Jueves,Sábado"}, {"codigo": "3920", "nombre": "ANA MIRIAN GUERRO MENDEZ", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78211639", "ruta": "OCSA.07", "latitud": 14.0042861, "longitud": -89.6087744, "promedio_formato": "88.50413099999999", "visita": "Martes"}, {"codigo": "3023", "nombre": "tienda daniela", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61228094", "ruta": "OCSA.07", "latitud": 14.0313137296549, "longitud": -89.6002201576442, "promedio_formato": "134.22743599999998", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "7557", "nombre": "tienda Ana siguil", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71587422", "ruta": "OCSA.07", "latitud": 14.0657742928296, "longitud": -89.638907636615, "promedio_formato": "110.321386", "visita": "Miércoles"}, {"codigo": "5526", "nombre": "TIENDA CORINA 07", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78496935", "ruta": "OCSA.07", "latitud": 14.1151598, "longitud": -89.6505919, "promedio_formato": "134.98171033333333", "visita": "Martes,Viernes"}, {"codigo": "1436", "nombre": "TIENDA LA CHIQUITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77102756", "ruta": "OCSA.07", "latitud": 14.1385250388505, "longitud": -89.6576679865318, "promedio_formato": "132.74218266666665", "visita": "Miércoles"}, {"codigo": "3323", "nombre": "tienda Linarez", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71399035", "ruta": "OCSA.07", "latitud": 14.1534383, "longitud": -89.6536774, "promedio_formato": "87.02168166666667", "visita": "Miércoles"}, {"codigo": "79328", "nombre": "tienda la bendición de Dios", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71430574", "ruta": "OCSA.07", "latitud": 14.0135125196196, "longitud": -89.6117131700002, "promedio_formato": "181.3939563333333", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "569", "nombre": "TIENDA TATIANA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71910505", "ruta": "OCSA.07", "latitud": 14.07785, "longitud": -89.6041197, "promedio_formato": "28.023599333333333", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "388", "nombre": "TIENDA SOFIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71547733", "ruta": "OCSA.07", "latitud": 14.1229385, "longitud": -89.654432, "promedio_formato": "122.42109233333333", "visita": "Martes,Viernes"}, {"codigo": "1194", "nombre": "tienda Abigail callejón", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61978005", "ruta": "OCSA.07", "latitud": 14.06336, "longitud": -89.6250422576442, "promedio_formato": "54.390414", "visita": "Sábado"}, {"codigo": "75017", "nombre": "TIENDA NORMA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77810724", "ruta": "OCSA.07", "latitud": 14.0440665151404, "longitud": -89.617702735543, "promedio_formato": "33.87005966666666", "visita": "Sábado"}, {"codigo": "3780", "nombre": "tienda Lester", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78210408", "ruta": "OCSA.07", "latitud": 14.0657132, "longitud": -89.6374962, "promedio_formato": "64.90545833333334", "visita": "Lunes"}, {"codigo": "78927", "nombre": "TIENDA MICHELL", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61488644", "ruta": "OCSA.07", "latitud": 14.0700312979901, "longitud": -89.6429422139313, "promedio_formato": "39.827139333333335", "visita": "Sábado"}, {"codigo": "71591", "nombre": "Tienda Danielito", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61714081", "ruta": "OCSA.07", "latitud": 14.0177231848742, "longitud": -89.6083056164538, "promedio_formato": "61.943363999999995", "visita": "Jueves"}, {"codigo": "61241", "nombre": "tienda Hilda.", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71366183", "ruta": "OCSA.07", "latitud": 14.0469587803484, "longitud": -89.6407164826541, "promedio_formato": "47.194543333333336", "visita": "Lunes"}, {"codigo": "2097", "nombre": "tienda AyM", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71377889", "ruta": "OCSA.07", "latitud": 14.0873555, "longitud": -89.6488449, "promedio_formato": "101.76770099999999", "visita": "Lunes,Viernes"}, {"codigo": "508", "nombre": "ALFREDO FAJARDO PENA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61187211", "ruta": "OCSA.07", "latitud": 14.0222472078953, "longitud": -89.6114638193269, "promedio_formato": "63.23746333333333", "visita": "Miércoles"}, {"codigo": "3513", "nombre": "ROSA LIDIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78139631", "ruta": "OCSA.07", "latitud": 14.0700306633228, "longitud": -89.6451575813262, "promedio_formato": "72.26445433333333", "visita": "Martes"}, {"codigo": "5958", "nombre": "Tienda el paso", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71054801", "ruta": "OCSA.07", "latitud": 14.2097996, "longitud": -89.558319, "promedio_formato": "75.21814166666667", "visita": "Miércoles"}, {"codigo": "3715", "nombre": "tienda Sandoval las conoas", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78205234", "ruta": "OCSA.07", "latitud": 14.0988546979032, "longitud": -89.6524553207826, "promedio_formato": "55.983482", "visita": "Jueves,Viernes"}, {"codigo": "67457", "nombre": "la primera", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77089989", "ruta": "OCSA.07", "latitud": 14.1151303740529, "longitud": -89.6508072184284, "promedio_formato": "78.17183033333333", "visita": "Martes,Viernes"}, {"codigo": "6440", "nombre": "Leydi San Luis", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61745135", "ruta": "OCSA.07", "latitud": 14.164632, "longitud": -89.6342467, "promedio_formato": "50.14542766666667", "visita": "Miércoles"}, {"codigo": "5375", "nombre": "Recargas Mary", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "79947270", "ruta": "OCSA.07", "latitud": 14.08148797576, "longitud": -89.6505715608912, "promedio_formato": "81.88820100000001", "visita": "Sábado"}, {"codigo": "1469", "nombre": "RONALD MARTINEZ", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77089032", "ruta": "OCSA.07", "latitud": 14.0651992, "longitud": -89.63708, "promedio_formato": "60.466520333333335", "visita": "Martes"}, {"codigo": "3274", "nombre": "tienda any", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61368405", "ruta": "OCSA.07", "latitud": 14.0513902, "longitud": -89.6244289, "promedio_formato": "87.54911633333334", "visita": "Lunes,Jueves"}, {"codigo": "4031", "nombre": "venta de recargas", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61064492", "ruta": "OCSA.07", "latitud": 14.0808971, "longitud": -89.6488449, "promedio_formato": "59.0177", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "4898", "nombre": "tienda paty pajonal", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71798328", "ruta": "OCSA.07", "latitud": 14.1969015, "longitud": -89.5790867, "promedio_formato": "94.389087", "visita": "Miércoles"}, {"codigo": "58717", "nombre": "tienda Xiomara singuil", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61474245", "ruta": "OCSA.07", "latitud": 14.0665932761359, "longitud": -89.6441075076996, "promedio_formato": "67.84513333333332", "visita": "Martes"}, {"codigo": "1431", "nombre": "TIENDA MIRIAM 2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78246298", "ruta": "OCSA.07", "latitud": 14.0415793, "longitud": -89.6156001, "promedio_formato": "81.11430833333333", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "54598", "nombre": "tienda c y m", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71938760", "ruta": "OCSA.07", "latitud": 14.0770965159218, "longitud": -89.6462981140577, "promedio_formato": "84.07360033333333", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "6467", "nombre": "TIENDA CLAUDIA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77176527", "ruta": "OCSA.07", "latitud": 14.008299340216, "longitud": -89.6104489788676, "promedio_formato": "112.094396", "visita": "Sábado"}, {"codigo": "385", "nombre": "Tienda Marlon", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71467338", "ruta": "OCSA.07", "latitud": 14.1172459, "longitud": -89.6522287, "promedio_formato": "89.980975", "visita": "Martes,Viernes"}, {"codigo": "5591", "nombre": "tortillería Yamilet", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "64310258", "ruta": "OCSA.07", "latitud": 14.0757588292804, "longitud": -89.6454788910336, "promedio_formato": "87.02728766666667", "visita": "Lunes,Jueves,Sábado"}, {"codigo": "603", "nombre": "MARIA DEL CARMEN MARTINEZ SARMIENTO", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71669271", "ruta": "OCSA.07", "latitud": 14.0424863482528, "longitud": -89.6151959796201, "promedio_formato": "81.88539933333332", "visita": "Lunes,Jueves"}, {"codigo": "61039", "nombre": "tienda Emmanuel aldea Bolaños", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78202485", "ruta": "OCSA.07", "latitud": 14.0775652570277, "longitud": -89.6066676193223, "promedio_formato": "82.596756", "visita": "Jueves"}, {"codigo": "73516", "nombre": "Activaciones Luis", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71387856", "ruta": "OCSA.08", "latitud": 13.9912170089727, "longitud": -89.5627068706136, "promedio_formato": "466.08009499999986", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "68970", "nombre": "Top Movil", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71764394", "ruta": "OCSA.08", "latitud": 13.9906450626888, "longitud": -89.5618821664873, "promedio_formato": "284.6889413333333", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "582", "nombre": "Activaciones Castillo", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61640972", "ruta": "OCSA.08", "latitud": 13.9876326238778, "longitud": -89.5632656888495, "promedio_formato": "316.80206633333324", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "56535", "nombre": "CIUDAD DE DIOS 1.0", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61323896", "ruta": "OCSA.08", "latitud": 13.9871791941204, "longitud": -89.5649113190317, "promedio_formato": "265.52920766666665", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "659", "nombre": "CHALET ROSITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71725531", "ruta": "OCSA.08", "latitud": 13.9876768579154, "longitud": -89.5635901382118, "promedio_formato": "285.51180433333326", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "71119", "nombre": "AGUILAR MKM", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "77824034", "ruta": "OCSA.08", "latitud": 13.9873168, "longitud": -89.5650382, "promedio_formato": "214.09011966666665", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "1233", "nombre": "AGUILAR MKM", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78246493", "ruta": "OCSA.08", "latitud": 13.9863774164895, "longitud": -89.5648335533729, "promedio_formato": "172.566519", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "82421", "nombre": "Top Movil", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71633664", "ruta": "OCSA.08", "latitud": 13.9906987671079, "longitud": -89.5619830278234, "promedio_formato": "134.235843", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "3555", "nombre": "REPARACEL", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71733226", "ruta": "OCSA.08", "latitud": 13.9900577716844, "longitud": -89.5621072962173, "promedio_formato": "142.20575466666665", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "789", "nombre": "TIENDA LA PONDEROSA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71910986", "ruta": "OCSA.08", "latitud": 13.9860466926643, "longitud": -89.5515263072446, "promedio_formato": "147.48819999999998", "visita": "Viernes"}, {"codigo": "4530", "nombre": "YOU PHONE SA DE CV", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71312516", "ruta": "OCSA.08", "latitud": 13.9918137576198, "longitud": -89.5590312524943, "promedio_formato": "117.99056", "visita": "Miércoles"}, {"codigo": "72805", "nombre": "ACTIVACIONES ROXY", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71191925", "ruta": "OCSA.08", "latitud": 13.9899765844286, "longitud": -89.563401984188, "promedio_formato": "47.197345000000006", "visita": "Lunes,Miércoles,Viernes"}, {"codigo": "538", "nombre": "CELIA FRANCISCA GUZMAN SAAVEDRA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71725687", "ruta": "OCSA.08", "latitud": 13.9869255800324, "longitud": -89.5647003036874, "promedio_formato": "186.348673", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "63943", "nombre": "Recargas Blanquita 2", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "79934755", "ruta": "OCSA.08", "latitud": 13.9911238544199, "longitud": -89.5627506566078, "promedio_formato": "4.4249263333333335", "visita": "Lunes,Martes,Miércoles,Jueves,Viernes,Sábado"}, {"codigo": "80488", "nombre": "Medicina Popular Jared", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61120432", "ruta": "OCSA.08", "latitud": 13.9908111957742, "longitud": -89.5530578362423, "promedio_formato": "73.74409999999999", "visita": "Jueves"}, {"codigo": "64952", "nombre": "TDA TATOS", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78353089", "ruta": "OCSA.08", "latitud": 13.9909425546372, "longitud": -89.5612665281465, "promedio_formato": "73.74409999999999", "visita": "Miércoles"}, {"codigo": "3086", "nombre": "TIENDA BLANQUI", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "71901303", "ruta": "OCSA.10", "latitud": 13.9855752642287, "longitud": -89.6296220815347, "promedio_formato": "116.516519", "visita": "Miércoles,Sábado"}, {"codigo": "76237", "nombre": "tienda gladis", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "78368622", "ruta": "OCSA.10", "latitud": 13.9697041210333, "longitud": -89.5935031380679, "promedio_formato": "50.02640233333333", "visita": "Jueves"}, {"codigo": "66444", "nombre": "Venta de Gas", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "61820970", "ruta": "OCSA.10", "latitud": 13.9935823633798, "longitud": -89.6403345092574, "promedio_formato": "97.34277466666667", "visita": "Miércoles,Sábado"}, {"codigo": "451", "nombre": "La Fuente 02", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "123", "ruta": "123", "latitud": 13.9075391725095, "longitud": -89.4955883077582, "promedio_formato": "907.0706486666668", "visita": "Lunes,Jueves"}, {"codigo": "31441", "nombre": "Renta Vídeos Evolucion", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "123", "ruta": "123", "latitud": 14.3317750335624, "longitud": -89.4468765457754, "promedio_formato": "60.472124", "visita": "Sábado"}, {"codigo": "31357", "nombre": "Irma Zulin", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "123", "ruta": "123", "latitud": 13.8490821776912, "longitud": -89.5234268763644, "promedio_formato": "414.9187303333333", "visita": "Miércoles"}, {"codigo": "72467", "nombre": "tienda Juana", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "123", "ruta": "123", "latitud": 14.0165821696313, "longitud": -89.5374343809041, "promedio_formato": "103.36283133333332", "visita": "Jueves"}, {"codigo": "73758", "nombre": "TIENDA JUANITA", "departamento": "SANTA ANA", "bodega": "BODEGA CONSIGNA COMO SANTA ANA", "cm_sidra": "BODEGA GENERAL COMO", "telefono": "123", "ruta": "123", "latitud": 14.0486331, "longitud": -89.5168219, "promedio_formato": "90.619469", "visita": "Jueves"}];
+let userLocation = null;
+let leafletMap = null;
+let mapMarker = null;
+let userMarker = null;
+
+// ====== ELEMENTOS DOM ======
+const searchInput = document.getElementById('searchInput');
+const clearBtn = document.getElementById('clearBtn');
+const nearbyBtn = document.getElementById('nearbyBtn');
+const resultsContainer = document.getElementById('resultsContainer');
+const statusMsg = document.getElementById('statusMsg');
+const mapSection = document.getElementById('mapSection');
+const closeMapBtn = document.getElementById('closeMapBtn');
+const mapTitle = document.getElementById('mapTitle');
+const mapActionsContainer = document.getElementById('mapActionsContainer');
+
+// ====== UTILIDADES ======
+
+// Fórmula Haversine para obtener distancia en km
+function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+    const R = 6371.0; 
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return parseFloat((R * c).toFixed(2));
+}
+
+// Emular la función formatear_dolares de Python
+function formatearDolares(valor) {
+    if (valor == null || valor === 'ERROR:#N/A' || valor === 'N/A' || String(valor).trim() === '') {
+        return "$0.00";
+    }
+    let num = parseFloat(String(valor).replace(/[\$,]/g, '').trim());
+    if (isNaN(num)) return "$0.00";
+    return "$" + num.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function limpiarTexto(texto) {
+    if (texto == null || String(texto).trim() === '' || texto === 'ERROR:#N/A') return 'N/A';
+    return String(texto).trim();
+}
+
+// ====== RENDERIZADO DE HTML (TARJETAS) ======
+function renderizarResultados(lista, mostrarDistancia = false) {
+    resultsContainer.innerHTML = '';
+    
+    if (lista.length === 0) {
+        resultsContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top:20px; font-size: 1.1rem;">No se encontraron resultados.</p>';
+        return;
+    }
+    
+    lista.forEach(item => {
+        const dDiv = document.createElement('div');
+        dDiv.className = 'client-card';
+        
+        let distHtml = '';
+        if (mostrarDistancia && item.distancia !== undefined) {
+            distHtml = `<div class="client-distance"><i class="fas fa-ruler-combined"></i> ${item.distancia} km</div>`;
+        }
+        
+        dDiv.innerHTML = `
+            <div class="client-header">
+                <h3 class="client-name">${item.nombre}</h3>
+                ${distHtml}
+            </div>
+            <div class="client-details">
+                <div class="detail-row"><span class="label">Código:</span> <span>${item.codigo}</span></div>
+                <div class="detail-row"><span class="label">Bodega:</span> <span>${item.bodega}</span></div>
+                <div class="detail-row"><span class="label">Teléfono:</span> <span>${item.telefono}</span></div>
+                <div class="detail-row"><span class="label">Promedio:</span> <span style="color:#10b981; font-weight:700;">${item.promedio_formato}</span></div>
+            </div>
+            <div class="badges">
+                <div class="badge route"><i class="fas fa-route"></i> Ruta: ${item.ruta}</div>
+                <div class="badge category"><i class="fas fa-calendar-alt"></i> Visita: ${item.visita}</div>
+            </div>
+            <div class="card-actions">
+                <a href="tel:${String(item.telefono).replace(/\s+/g, '')}" class="action-btn call-btn" onclick="event.stopPropagation();">
+                    <i class="fas fa-phone-alt"></i> Llamar
+                </a>
+                <button class="action-btn map-btn btn-abrir-mapa">
+                    <i class="fas fa-map-marker-alt"></i> Ver Mapa
+                </button>
+            </div>
+        `;
+        
+        // Al darle clic al botón "Ver Mapa" se dibuja nuestro mapa satelital.
+        const btnMap = dDiv.querySelector('.btn-abrir-mapa');
+        btnMap.addEventListener('click', (e) => {
+            e.stopPropagation();
+            abrirMapaPanel(item);
+        });
+        
+        // Clic global en la tarjeta también abre el mapa
+        dDiv.addEventListener('click', () => abrirMapaPanel(item));
+        
+        resultsContainer.appendChild(dDiv);
+    });
+}
+
+// ====== 2. BÚSQUEDA TEXTUAL ======
+searchInput.addEventListener('input', function(e) {
+    const valor = e.target.value.toLowerCase().trim();
+    
+    if (valor.length > 0) {
+        clearBtn.classList.remove('hidden');
+    } else {
+        clearBtn.classList.add('hidden');
+        resultsContainer.innerHTML = ''; 
+        return;
+    }
+    
+    const filtro = pdvData.filter(p => 
+        p.nombre.toLowerCase().includes(valor) || 
+        p.codigo.toLowerCase().includes(valor) || 
+        p.telefono.toLowerCase().includes(valor)
+    );
+    
+    // Mostramos Top 20 en la UI para no trabar el navegador
+    renderizarResultados(filtro.slice(0, 20), false);
+});
+
+clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    clearBtn.classList.add('hidden');
+    searchInput.focus();
+    resultsContainer.innerHTML = '';
+});
+
+// ====== 3. BÚSQUEDA POR GPS DINÁMICA ======
+nearbyBtn.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+        alert("Tu navegador no soporta funciones satelitales (GPS).");
+        return;
+    }
+    
+    const botonOriginalHTML = nearbyBtn.innerHTML;
+    nearbyBtn.innerHTML = '<i class="fas fa-satellite-dish fa-spin"></i> Localizando satélites...';
+    
+    // maximumAge=0 fuerza al navegador a usar el GPS actual y no uno guardado
+    navigator.geolocation.getCurrentPosition((pos) => {
+        userLocation = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude
+        };
+        
+        // Inyecta la "Distancia_km" tal como lo hacia el lambda de Python
+        pdvData.forEach(p => {
+            p.distancia = calcularDistanciaKm(userLocation.lat, userLocation.lon, p.latitud, p.longitud);
+        });
+        
+        pdvData.sort((a, b) => a.distancia - b.distancia);
+        
+        renderizarResultados(pdvData.slice(0, 10), true);
+        
+        nearbyBtn.innerHTML = botonOriginalHTML;
+        statusMsg.innerHTML = `<i class="fas fa-location-arrow"></i> Precisión conectada. Puntos más cercanos a tu ubicación calculados.`;
+        
+        resultsContainer.scrollIntoView({behavior: 'smooth', block: 'start'});
+        
+    }, (error) => {
+        nearbyBtn.innerHTML = botonOriginalHTML;
+        if(error.code === error.PERMISSION_DENIED) {
+            alert("⚠️ Acceso GPS denegado. Permite la ubicación enviada al navegador o teléfono para esta función.");
+        } else {
+            alert(`⚠️ Tuvimos un error calculando el GPS: ${error.message}`);
+        }
+    }, {
+        enableHighAccuracy: true,
+        timeout: 15000, 
+        maximumAge: 0
+    });
+});
+
+// ====== 4. PANEL DE MAPA (Leaflet) ======
+function abrirMapaPanel(cliente) {
+    mapTitle.innerText = cliente.nombre;
+    
+    mapActionsContainer.innerHTML = `
+        <a href="https://waze.com/ul?ll=${cliente.latitud},${cliente.longitud}&navigate=yes" target="_blank" class="action-btn waze">
+            <i class="fab fa-waze"></i> Ir en Waze
+        </a>
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${cliente.latitud},${cliente.longitud}&travelmode=driving" target="_blank" class="action-btn google">
+            <i class="fas fa-route"></i> Ir en Google Maps
+        </a>
+    `;
+    
+    // Sube el panel animado
+    mapSection.classList.add('active');
+    
+    if (!leafletMap) {
+        leafletMap = L.map('map', {zoomControl: false}).setView([cliente.latitud, cliente.longitud], 15);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CartoDB positron'
+        }).addTo(leafletMap);
+        
+        L.control.zoom({position: 'topright'}).addTo(leafletMap);
+    } 
+
+    // Time out para esperar la transición CSS de 400ms del panel antes de pintar los Tiles de Leaflet (evita bugs grises).
+    setTimeout(() => {
+        leafletMap.invalidateSize();
+        leafletMap.setView([cliente.latitud, cliente.longitud], 15);
+        
+        if (mapMarker) leafletMap.removeLayer(mapMarker);
+        if (userMarker) leafletMap.removeLayer(userMarker);
+        
+        // Lógica de colores similar a Folium de Python
+        let colorMarcador = 'var(--primary-color)';
+        if (cliente.distancia !== undefined) {
+             let d = cliente.distancia;
+             if(d<=0.5) colorMarcador = '#8B0000'; // darkred
+             else if (d<=1) colorMarcador = '#ef4444'; // red
+             else if (d<=3) colorMarcador = '#f59e0b'; // orange
+             else if (d<=5) colorMarcador = '#3b82f6'; // blue
+             else colorMarcador = '#6b7280'; // gray
+        }
+
+        const storeIconHtml = `
+            <div style="background-color: ${colorMarcador}; border: 3px solid white; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+                <i class="fas fa-store" style="color: white; font-size: 15px;"></i>
+            </div>
+            <div style="width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 10px solid ${colorMarcador}; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);"></div>
+        `;
+        
+        const storeIconLeaflet = L.divIcon({
+            className: 'custom-pin',
+            html: storeIconHtml,
+            iconSize: [34, 44],
+            iconAnchor: [17, 44],
+            popupAnchor: [0, -40]
+        });
+        
+        mapMarker = L.marker([cliente.latitud, cliente.longitud], {icon: storeIconLeaflet})
+            .addTo(leafletMap)
+            .bindPopup(`
+                <div style="font-family: 'Outfit'; font-size: 13px;">
+                    <strong style="font-size: 15px; color: var(--bg-dark);">${cliente.nombre}</strong><br>
+                    <span style="color: var(--text-muted);">Cod: ${cliente.codigo}</span><br>
+                    <strong style="color: #10b981;">${cliente.promedio_formato}</strong>
+                </div>
+            `)
+            .openPopup();
+            
+        // Si hay rastreo satelital del usuario activo, dibuja su icono y autoencuadra a los dos
+        if (userLocation) {
+            const userIconHtml = `
+                <div style="background-color: #9c27b0; border: 3px solid white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+                    <i class="fas fa-street-view" style="color: white; font-size: 14px;"></i>
+                </div>
+            `;
+            const userIconLeaflet = L.divIcon({
+                className: 'custom-pin-user',
+                html: userIconHtml,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -15]
+            });
+            
+            userMarker = L.marker([userLocation.lat, userLocation.lon], {icon: userIconLeaflet})
+                .addTo(leafletMap)
+                .bindPopup('<b style="font-family:Outfit;">📍 Estás aquí</b>');
+                
+            const bounds = L.latLngBounds([userLocation.lat, userLocation.lon], [cliente.latitud, cliente.longitud]);
+            leafletMap.fitBounds(bounds, {padding: [50, 50]});
+        }
+    }, 450);
+}
+
+closeMapBtn.addEventListener('click', () => {
+    mapSection.classList.remove('active');
+});
+
+</script>
+</body>
+
+</html>
